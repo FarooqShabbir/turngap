@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>turngap</title>
+<meta name="description" content="Measure how long your voice AI agent leaves callers in silence. Drop in a call recording; nothing leaves your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday bench tool for engineers and founders: calm, exact, plain words
+   IDEA a lab instrument: an aluminium housing with an input slot that prints a measurement slip
+   PICTURE the call trace (caller and agent lanes, every silence spanned in orange) and the printed slip
+   COLOUR aluminium housing, white paper slip, black ink, one orange pointer for gaps, graphite caller lane
+   TYPE Geist 600 for titles, Geist for text, Geist Mono only for figures printed on the slip
+   LAYOUT laptop: housing band, controls left and slip hanging from a printer slot right, trace full width below; phone: title, slip, controls, trace */
+:root{color-scheme:light dark;--housing:light-dark(#e4e6e9,#17191c);--well:light-dark(#d6d9dd,#202327);--ink:light-dark(#000,#eef0f2);--muted:light-dark(#555d66,#9ba3ac);--rule:light-dark(#c3c8ce,#30343a);--page:light-dark(#fff,#0f1113);--paper:#fff;--orange:light-dark(#ff4f00,#ff6a26);--caller:light-dark(#8a929b,#6c747d);--agent:light-dark(#000,#e9ebee);--focus:light-dark(#0057ff,#7aa7ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3{font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.2vw,50px)}
+h2{font-size:clamp(26px,3vw,36px)}
+h3{font-size:18px;letter-spacing:-.01em;line-height:1.25}
+p{margin:0}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,.btn{font:500 15px/1 Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button:hover,.btn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--ink);color:var(--housing)}
+button.primary:hover{background:color-mix(in srgb,var(--ink) 85%,var(--orange))}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input,select{font:16px Geist,system-ui,sans-serif;color:var(--ink)}
+.top{background:var(--housing);padding:14px max(5vw,16px);border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.03em;text-decoration:none}
+.top nav{display:flex;gap:20px;flex-wrap:wrap;font-size:15px}
+.top nav a{text-decoration:none;color:var(--muted)}
+.top nav a:hover{color:var(--ink)}
+.housing{background:var(--housing)}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"intro printer" "controls printer";grid-template-rows:auto 1fr;column-gap:clamp(24px,4vw,56px);align-items:start}
+.intro{grid-area:intro}
+.controls{grid-area:controls}
+.printer{grid-area:printer}
+.lead{font-size:17px;color:var(--muted);max-width:34em;margin-top:16px}
+.slot{margin-top:28px;display:block;border:2px dashed var(--rule);border-radius:12px;background:var(--well);padding:26px 20px;cursor:pointer;transition:border-color .15s,background .15s}
+.slot:hover,.slot.over{border-color:var(--ink)}
+.slot.over{background:color-mix(in srgb,var(--orange) 10%,var(--well))}
+.slot strong{display:block;font-size:17px;font-weight:600}
+.slot span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.slot input{position:absolute;width:1px;height:1px;opacity:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.check{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--ink)}
+.pair{display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.pair.on{display:grid}
+.pair label{display:block;border:1px solid var(--rule);border-radius:10px;padding:12px;background:var(--well);cursor:pointer;font-size:14px}
+.pair label b{display:block;font-weight:600;font-size:15px}
+.pair input{margin-top:8px;max-width:100%;font-size:14px}
+.status{margin-top:14px;min-height:24px;font-size:15px}
+.status.err{color:light-dark(#b42000,#ff8a66)}
+details.set{margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
+details.set summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 20px;margin-top:12px}
+.field label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
+.field output{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.field input[type=range]{width:100%;accent-color:var(--orange);height:32px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin-top:6px}
+.seg label{flex:1;display:flex;justify-content:center;padding:10px 6px;font-size:14px;cursor:pointer;color:var(--ink)}
+.seg input{position:absolute;opacity:0}
+.seg input:checked+span{font-weight:600}
+.seg label:has(input:checked){background:var(--ink);color:var(--housing)}
+.printer{position:relative;padding-top:14px}
+.printer::before{content:"";position:absolute;top:0;left:-10px;right:-10px;height:14px;border-radius:7px;background:light-dark(#2a2d31,#3a3f45);box-shadow:inset 0 -3px 0 light-dark(#4a4f55,#24282c)}
+.slip{position:relative;background:var(--paper);color:#000;margin:0 6px;padding:22px clamp(18px,3vw,30px) 26px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 10px 18px -12px rgba(0,0,0,.35);font-family:"Geist Mono",ui-monospace,Menlo,Consolas,monospace}
+.slip::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;background:linear-gradient(135deg,var(--paper) 50%,transparent 50%) 0 0/18px 9px repeat-x,linear-gradient(-135deg,var(--paper) 50%,transparent 50%) 0 0/18px 9px repeat-x}
+.slip.print{animation:feed .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes feed{from{transform:translateY(-18px);clip-path:inset(0 0 100% 0)}to{transform:none;clip-path:inset(0 0 -20px 0)}}
+.slip header{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#4a4f55;border-bottom:1px dashed #b9bec4;padding-bottom:10px}
+.slip .file{font-size:13px;color:#4a4f55;margin-top:10px;overflow-wrap:anywhere}
+.reading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:14px}
+.reading small{display:block;font:500 14px Geist,system-ui,sans-serif;color:#4a4f55}
+.big{font-weight:600;font-size:clamp(52px,7vw,84px);line-height:.95;letter-spacing:-.04em;color:#e24300;white-space:nowrap}
+.big i{font-style:normal;font-size:.36em;letter-spacing:0;margin-left:4px;color:#000}
+.stamp{flex:none;transform:rotate(-7deg);border:3px solid #d93a00;color:#d93a00;border-radius:6px;padding:6px 10px 5px;font:600 20px Geist,system-ui,sans-serif;letter-spacing:-.01em;mix-blend-mode:multiply;opacity:.92;margin-bottom:8px}
+.meaning{font:15px/1.4 Geist,system-ui,sans-serif;margin-top:10px}
+.slip dl{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:16px 0 0;font-size:14px}
+.slip dt,.slip dd{margin:0;padding:7px 0;border-bottom:1px dotted #c7ccd1}
+.slip dd{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.slip .truth{margin-top:14px;font:13px/1.45 Geist,system-ui,sans-serif;color:#4a4f55;background:#f3f4f5;padding:10px 12px;border-radius:6px}
+.slip .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.slip .acts button{border-color:#000;color:#000;font-size:14px;min-height:40px;padding:0 12px}
+.slip .acts button:hover{background:#f0f1f2}
+.trace-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:22px;height:10px;border-radius:2px;display:inline-block}
+.fig{position:relative;height:250px;margin-top:20px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font:13px Geist,system-ui,sans-serif;fill:var(--muted)}
+.fig .gl{font:500 13px "Geist Mono",ui-monospace,monospace;fill:var(--ink);paint-order:stroke;stroke:var(--page);stroke-width:4px}
+.note{color:var(--muted);font-size:15px;margin-top:8px;max-width:60em}
+.scroll{overflow-x:auto;position:relative}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule)}
+th{font-weight:500;color:var(--muted)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.hot{color:var(--orange);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:24px}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.steps li{border-top:2px solid var(--ink);padding-top:14px}
+.steps svg{width:100%;height:64px;display:block;margin-bottom:12px}
+.steps p{color:var(--muted);font-size:15px;margin-top:6px}
+.plain{padding-left:20px;margin:16px 0 0}
+.plain li{margin-top:10px}
+.plain b{font-weight:600}
+.alt{background:var(--housing)}
+.foot{background:light-dark(#111316,#08090a);color:#c9ced4;padding:48px max(5vw,16px) 28px;font-size:15px}
+.foot a{color:#c9ced4;text-decoration:none}
+.foot a:hover{color:#fff;text-decoration:underline}
+.foot-grid{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:32px 40px}
+html:not(.accounts) .foot-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.foot .mark{color:#fff}
+.foot-brand p{margin-top:14px;max-width:30em;color:#9aa2ab}
+.foot nav{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.foot nav h2{font-size:14px;font-weight:600;letter-spacing:0;color:#fff;margin-bottom:4px}
+.foot-base{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;border-top:1px solid #2b2f34;margin-top:40px;padding-top:20px;font-size:14px;color:#8a929b}
+.foot-base a{color:#c9ced4;text-decoration:underline;text-underline-offset:3px}
+html:not(.accounts) .acct-only{display:none}
+.topright{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.acct{display:flex;align-items:center;gap:10px}
+.acct button{min-height:40px;font-size:14px}
+.usermenu{display:flex;align-items:center;gap:10px}
+.menu{position:relative}
+.menu summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;font-size:14px;max-width:240px}
+.menu summary::-webkit-details-marker{display:none}
+.menu summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);flex:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:8;background:var(--page);border:1px solid var(--rule);border-radius:10px;padding:6px;min-width:220px;display:flex;flex-direction:column;box-shadow:0 12px 24px -16px rgba(0,0,0,.5)}
+.menu-pop a,.menu-pop button{border:0;justify-content:flex-start;min-height:40px;padding:0 10px;border-radius:6px;font-size:14px;text-decoration:none;display:flex;align-items:center;width:100%}
+.menu-pop a:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.danger{color:light-dark(#b42000,#ff8a66)!important}
+button.danger-fill{background:light-dark(#b42000,#ff6a4d);border-color:light-dark(#b42000,#ff6a4d);color:#fff}
+button.danger-fill:hover{background:light-dark(#8f1900,#ff8a66)}
+.slip .acts button.save{background:#000;color:#fff}
+.slip .acts button.save:hover{background:#2a2d31}
+.slip .acts button.save[disabled]{opacity:1;background:#fff;color:#000;cursor:default}
+.savenote{margin-top:10px;font:13px/1.45 Geist,system-ui,sans-serif;color:#4a4f55}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+table.list td{vertical-align:middle}
+table.list td.acts{text-align:right;white-space:nowrap}
+table.list td.acts button{min-height:36px;font-size:14px;padding:0 12px;margin-left:6px}
+table.list td.mail{overflow-wrap:anywhere;max-width:280px}
+td.file{overflow-wrap:anywhere;max-width:320px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid var(--rule);white-space:nowrap}
+.tag.off{border-color:light-dark(#b42000,#ff8a66);color:light-dark(#b42000,#ff8a66)}
+.tag.adm{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.empty{color:var(--muted)}
+dialog.panel{border:0;border-radius:14px;padding:28px;width:min(440px,calc(100vw - 32px));background:var(--housing);color:var(--ink);box-shadow:0 24px 48px -20px rgba(0,0,0,.55)}
+dialog.panel::backdrop{background:rgba(10,12,14,.5)}
+dialog.panel h2{font-size:26px;margin-top:6px}
+dialog.panel .note{margin-top:8px}
+dialog .x{position:absolute;top:10px;right:10px;border:0;font-size:26px;min-height:40px;width:40px;justify-content:center;padding:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs button{border:0;border-radius:6px 6px 0 0;min-height:40px;color:var(--muted);padding:0 12px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.in{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted);margin-top:14px}
+.in input{min-height:46px;padding:0 12px;border-radius:8px;border:1px solid var(--rule);background:var(--page)}
+.in input:focus{border-color:var(--ink)}
+#authForm button[type=submit]{width:100%;justify-content:center;margin-top:6px}
+.alt-links{margin-top:14px;font-size:14px}
+.alt-links a{color:var(--muted)}
+/* admin */
+.admin{--s1:light-dark(#2a78d6,#3987e5);--s2:light-dark(#1baf7a,#199e70);--grid:light-dark(#e3e6e9,#24282c)}
+.admin-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.admin-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.period{margin:0;background:var(--page)}
+.period label{padding:10px 14px;white-space:nowrap}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--page);border-radius:12px;border:1px solid var(--rule);margin-top:8px}
+.readout div{padding:18px 20px;border-left:1px solid var(--rule);border-top:1px solid var(--rule)}
+.readout div:nth-child(4n+1){border-left:0}
+.readout div:nth-child(-n+4){border-top:0}
+.readout b{display:block;font:600 clamp(26px,3vw,36px)/1 Geist,system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.readout b i{font-style:normal;font-size:.5em;letter-spacing:0;margin-left:3px;color:var(--muted)}
+.readout span{display:block;font-size:14px;margin-top:8px}
+.readout small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.chart{position:relative;margin-top:16px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart text{font:12px Geist,system-ui,sans-serif;fill:var(--muted)}
+.chart .hit{fill:transparent;cursor:crosshair}
+.chart .hit:hover{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--page);font-size:13px;line-height:1.4;padding:8px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,calc(-100% - 10px));z-index:3}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.subchart{margin-top:22px;font-size:15px;font-weight:500;color:var(--muted)}
+.tableview{margin-top:14px;font-size:14px}
+.tableview summary{cursor:pointer;color:var(--muted);min-height:36px;display:flex;align-items:center}
+.tableview table{font-size:14px;margin-top:8px}
+.bars{margin-top:20px;display:grid;gap:14px}
+.bars .bar{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
+.bars .track{display:flex;align-items:center;gap:8px;min-height:24px}
+.bars .fill{height:20px;border-radius:0 4px 4px 0;background:var(--s1);min-width:2px}
+.bars em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500;white-space:nowrap}
+.bars em small{color:var(--muted);font-weight:400;font-size:13px;margin-left:4px}
+.search input{min-height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--rule);background:var(--page);width:min(320px,80vw)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--muted)}
+.pager div{display:flex;gap:8px}
+.pager button{min-height:38px;font-size:14px}
+button[disabled]{opacity:.45;cursor:default}
+@media(max-width:900px){.readout{grid-template-columns:repeat(2,minmax(0,1fr))}.readout div:nth-child(n){border-left:1px solid var(--rule);border-top:1px solid var(--rule)}.readout div:nth-child(2n+1){border-left:0}.readout div:nth-child(-n+2){border-top:0}.foot-grid,html:not(.accounts) .foot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.foot-brand{grid-column:1/-1}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.modal div{background:var(--page);color:var(--ink);border-radius:12px;padding:18px;width:min(640px,100%)}
+.modal textarea{width:100%;height:220px;font:13px "Geist Mono",ui-monospace,monospace;margin:10px 0;color:var(--ink);background:var(--housing);border:1px solid var(--rule);border-radius:8px;padding:10px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "printer" "controls";grid-template-rows:auto;row-gap:28px}.cols{grid-template-columns:minmax(0,1fr)}.slot{margin-top:0}}
+@media(max-width:600px){.top nav{gap:14px;font-size:14px}.topright{width:100%;justify-content:space-between}.menu summary{max-width:170px}.readout div{padding:14px}.bars .bar{grid-template-columns:92px minmax(0,1fr)}dialog.panel{padding:22px 18px}table.list{min-width:640px}table.list td.mail{max-width:200px}.grid2,.pair.on{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.fig{height:220px}table{font-size:13px}th,td{padding:8px 6px}}
+@media(prefers-reduced-motion:reduce){.slip.print{animation:none}.slot{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="turngap home">
+      <svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true"><rect x="0" y="3" width="11" height="12" rx="2" fill="currentColor" opacity=".45"/><rect x="11" y="8" width="12" height="2" fill="var(--orange)"/><rect x="23" y="3" width="11" height="12" rx="2" fill="currentColor"/></svg>
+      turngap
+    </a>
+    <div class="topright">
+      <nav aria-label="Sections" id="nav"><a href="#trace">Results</a><a href="#how">How it works</a><a href="#recordings">Recordings</a><a href="#accuracy">Accuracy</a></nav>
+      <div class="acct" id="acct" hidden>
+        <button type="button" id="signInBtn">Sign in</button>
+        <div class="usermenu" id="userMenu" hidden>
+          <button type="button" id="viewBtn" hidden>Admin console</button>
+          <details class="menu" id="menu">
+            <summary aria-label="Account menu"><span id="userEmail"></span></summary>
+            <div class="menu-pop">
+              <a href="#saved" id="myReportsLink">Your saved reports</a>
+              <button type="button" id="signOutBtn">Sign out</button>
+              <button type="button" id="deleteAcctBtn" class="danger">Delete account</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<section class="band housing">
+  <div class="wrap bench">
+    <div class="intro">
+      <h1>How long does your voice agent leave callers in silence?</h1>
+      <p class="lead">Drop in a call recording. turngap finds every moment the caller stops talking and measures how long your agent takes to answer. The file never leaves your browser.</p>
+    </div>
+
+    <div class="controls">
+      <label class="slot" id="slot" for="file">
+        <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac">
+        <strong id="slotTitle">Drop a two-channel recording here, or choose a file</strong>
+        <span>WAV, MP3, M4A, OGG, WebM or FLAC, with the caller on one channel and the agent on the other.</span>
+      </label>
+
+      <div class="row">
+        <button type="button" class="primary" id="sample">Measure the sample call</button>
+        <label class="check"><input type="checkbox" id="split"> Caller and agent are in separate files</label>
+        <button type="button" id="swap" hidden>Swap caller and agent</button>
+      </div>
+      <div class="pair" id="pair">
+        <label for="fileCaller"><b>Caller recording</b><input type="file" id="fileCaller" accept="audio/*"></label>
+        <label for="fileAgent"><b>Agent recording</b><input type="file" id="fileAgent" accept="audio/*"></label>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <details class="set" id="settings" open>
+        <summary>Measurement settings</summary>
+        <div class="grid2">
+          <div class="field">
+            <label>Caller is on</label>
+            <div class="seg" role="radiogroup" aria-label="Caller channel">
+              <label><input type="radio" name="ch" value="0" id="chL" checked><span>Left channel</span></label>
+              <label><input type="radio" name="ch" value="1" id="chR"><span>Right channel</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="margin">Speech threshold <output id="marginOut"></output></label>
+            <input type="range" id="margin" min="6" max="25" step="1">
+          </div>
+          <div class="field">
+            <label for="merge">Join pauses shorter than <output id="mergeOut"></output></label>
+            <input type="range" id="merge" min="100" max="600" step="25">
+          </div>
+          <div class="field">
+            <label for="maxgap">No reply after <output id="maxgapOut"></output></label>
+            <input type="range" id="maxgap" min="2" max="20" step="1">
+          </div>
+        </div>
+        <div class="row"><button type="button" id="reset">Reset to defaults</button></div>
+      </details>
+    </div>
+
+    <div class="printer">
+      <article class="slip" id="slip" aria-label="Measurement report">
+        <header><span id="repNo">Report</span><span id="repTime"></span></header>
+        <p class="file" id="repFile"></p>
+        <div class="reading">
+          <div><small>Median turn gap</small><div class="big" id="median">–</div></div>
+          <div class="stamp" id="stamp">–</div>
+        </div>
+        <p class="meaning" id="meaning"></p>
+        <dl id="rows"></dl>
+        <p class="truth" id="truth" hidden></p>
+        <div class="acts">
+          <button type="button" id="saveBtn" class="save" hidden>Save report</button>
+          <button type="button" data-copy="summary">Copy summary</button>
+          <button type="button" data-copy="json">Copy JSON</button>
+          <button type="button" data-copy="csv">Copy CSV</button>
+          <button type="button" data-dl="csv" hidden>Download CSV</button>
+          <button type="button" data-dl="json" hidden>Download JSON</button>
+        </div>
+        <p class="savenote" id="saveNote" hidden></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="trace">
+  <div class="wrap">
+    <div class="trace-head">
+      <h2 id="traceTitle">Every hand-over in the call</h2>
+      <div class="legend"><span><i style="background:var(--caller)"></i>Caller speaking</span><span><i style="background:var(--agent)"></i>Agent speaking</span><span><i style="background:var(--orange)"></i>Silence before the agent answers</span></div>
+    </div>
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Timeline of caller and agent speech with each silence marked"></svg></div>
+    <p class="note" id="traceNote"></p>
+    <div class="cols">
+      <div>
+        <h3>Turn by turn</h3>
+        <div class="scroll"><table id="turns"><thead><tr><th>Turn</th><th class="n">Caller stops</th><th class="n">Agent starts</th><th class="n">Silence</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div>
+        <h3>Reading the numbers</h3>
+        <ul class="plain">
+          <li><b>Median</b> is the pause a typical caller hears. <b>p90</b> is what your unluckiest one in ten hears.</li>
+          <li><b>Jitter</b> is how much the pause varies. A pause that changes every turn feels worse than one that's steady but slow.</li>
+          <li><b>Overlaps</b> are turns where the agent started before the caller finished. <b>Yields</b> measures how fast the agent goes quiet when the caller cuts in.</li>
+          <li>The verdict bands (snappy under 700 ms, noticeable under 1,200 ms, slow under 2,000 ms) are a rough guide. People hand over turns in about 200 ms in natural conversation (Stivers et al., PNAS 2009).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band saved" id="saved" hidden>
+  <div class="wrap">
+    <div class="trace-head">
+      <h2>Your saved reports</h2>
+      <p class="note" id="savedNote" style="margin:0"></p>
+    </div>
+    <div class="scroll"><table id="savedTable" class="list"><thead><tr><th>Saved</th><th>Recording</th><th class="n">Median</th><th class="n">p90</th><th class="n">Turns</th><th>Verdict</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band alt" id="how">
+  <div class="wrap">
+    <h2>How it measures</h2>
+    <p class="note">Plain signal processing in your browser. No model download, no upload, no account.</p>
+    <ol class="steps">
+      <li><svg viewBox="0 0 200 64" aria-hidden="true"><g fill="var(--caller)"><rect x="8" y="26" width="6" height="12"/><rect x="18" y="16" width="6" height="32"/><rect x="28" y="22" width="6" height="20"/><rect x="38" y="10" width="6" height="44"/><rect x="48" y="20" width="6" height="24"/></g><g fill="none" stroke="var(--ink)" stroke-width="1.5"><rect x="70" y="8" width="24" height="48" rx="2"/><rect x="100" y="8" width="24" height="48" rx="2"/><rect x="130" y="8" width="24" height="48" rx="2"/><rect x="160" y="8" width="24" height="48" rx="2"/></g></svg><h3>Slice each side</h3><p>Each channel is cut into 20 ms windows, every 10 ms, and the loudness of each window is measured.</p></li>
+      <li><svg viewBox="0 0 200 64" aria-hidden="true"><path d="M4 50 L20 48 L30 20 L44 14 L58 22 L70 49 L96 50 L108 18 L124 12 L140 24 L150 50 L196 49" fill="none" stroke="var(--ink)" stroke-width="2"/><line x1="0" y1="34" x2="200" y2="34" stroke="var(--orange)" stroke-width="2" stroke-dasharray="6 5"/></svg><h3>Find the speech</h3><p>The quiet level of the line is estimated. Windows clearly above it count as speech; on noisy lines the threshold moves halfway between noise and voice.</p></li>
+      <li><svg viewBox="0 0 200 64" aria-hidden="true"><rect x="8" y="22" width="52" height="20" rx="3" fill="var(--caller)"/><rect x="66" y="22" width="40" height="20" rx="3" fill="var(--caller)"/><path d="M60 32 H66" stroke="var(--ink)" stroke-width="2"/><rect x="136" y="22" width="56" height="20" rx="3" fill="var(--caller)" opacity=".35"/></svg><h3>Join the utterances</h3><p>Breaths shorter than 250 ms stay inside one utterance. Blips shorter than 80 ms are ignored.</p></li>
+      <li><svg viewBox="0 0 200 64" aria-hidden="true"><rect x="6" y="12" width="70" height="16" rx="3" fill="var(--caller)"/><rect x="124" y="36" width="70" height="16" rx="3" fill="var(--agent)"/><rect x="76" y="27" width="48" height="10" fill="var(--orange)"/></svg><h3>Measure the silence</h3><p>Each time the agent speaks right after the caller, the gap between the caller's last sound and the agent's first is one turn.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="recordings">
+  <div class="wrap cols" style="margin-top:0">
+    <div>
+      <h2>Getting a two-channel recording</h2>
+      <p class="note">turngap needs each side of the call on its own channel. A mono recording mixes both voices, so turngap won't guess.</p>
+    </div>
+    <ul class="plain" style="margin-top:0">
+      <li><b>Twilio:</b> record with dual channels. Each call leg gets its own channel.</li>
+      <li><b>LiveKit, Daily, Vapi, Retell and similar:</b> look for stereo, dual-channel or per-participant recording, or export each participant's track and use "separate files".</li>
+      <li><b>Your own SIP or WebRTC stack:</b> write inbound audio to the left channel and outbound audio to the right.</li>
+      <li><b>Testing by hand:</b> call your agent from a softphone that records each side separately.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt" id="accuracy">
+  <div class="wrap cols" style="margin-top:0">
+    <div>
+      <h2>How accurate it is</h2>
+      <p class="note">Measured on synthetic calls with known gaps: 30 calls of 8 turns per row, gaps from 300 to 2,500 ms. Real voices are messier, so treat these as best-case figures and check the trace above against what you hear.</p>
+      <div class="scroll" style="margin-top:18px"><table><thead><tr><th>Background noise</th><th class="n">Turns found</th><th class="n">Median error</th><th class="n">95% within</th></tr></thead>
+      <tbody><tr><td>Clean line (−60 dB)</td><td class="n">240 of 240</td><td class="n">4 ms</td><td class="n">11 ms</td></tr><tr><td>−45 dB</td><td class="n">240 of 240</td><td class="n">5 ms</td><td class="n">12 ms</td></tr><tr><td>−40 dB</td><td class="n">240 of 240</td><td class="n">8 ms</td><td class="n">16 ms</td></tr><tr><td>Noisy line (−35 dB)</td><td class="n">240 of 240</td><td class="n">12 ms</td><td class="n">19 ms</td></tr></tbody></table></div>
+    </div>
+    <div>
+      <h2>What it can't see</h2>
+      <ul class="plain">
+        <li><b>It hears what the recording heard.</b> Recorded at your server, the network delay to the caller isn't included. Record on the caller's side for the full figure.</li>
+        <li><b>Deciding the caller has finished takes time.</b> That endpointing delay is real silence callers hear, so it's counted.</li>
+        <li><b>Hold music and fillers</b> such as "one moment" count as the agent speaking.</li>
+        <li><b>Very noisy lines</b> (noise within about 30 dB of the voice) can split or merge utterances. Raise the speech threshold, then check the trace.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="admin" class="admin" hidden>
+  <section class="band housing">
+    <div class="wrap">
+      <div class="admin-head">
+        <div>
+          <h1>Usage</h1>
+          <p class="lead" id="adminLead">Who is measuring calls, and what their agents sound like.</p>
+        </div>
+        <div class="admin-tools">
+          <div class="seg period" role="radiogroup" aria-label="Period">
+            <label><input type="radio" name="period" value="7"><span>7 days</span></label>
+            <label><input type="radio" name="period" value="30" checked><span>30 days</span></label>
+            <label><input type="radio" name="period" value="90"><span>90 days</span></label>
+          </div>
+          <button type="button" id="adminRefresh">Refresh</button>
+        </div>
+      </div>
+      <p class="status" id="adminStatus" role="status" aria-live="polite"></p>
+      <div class="readout" id="readout"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="trace-head">
+        <h2>Calls measured per day</h2>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Signed in</span><span><i style="background:var(--s2)"></i>Guest</span></div>
+      </div>
+      <p class="note">Real recordings only. Sample-call runs are counted separately above. Days are in UTC.</p>
+      <div class="chart" id="chDaily" style="height:240px"></div>
+      <h3 class="subchart">New accounts per day</h3>
+      <div class="chart" id="chSignups" style="height:110px"></div>
+      <details class="tableview"><summary>Show the daily numbers as a table</summary><div class="scroll"><table id="tbDaily"></table></div></details>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap cols" style="margin-top:0">
+      <div>
+        <h2>What callers hear</h2>
+        <p class="note">Median silence per measured call, grouped. The bands match the verdicts on the slip.</p>
+        <div class="chart" id="chHist" style="height:250px"></div>
+        <details class="tableview"><summary>Show as a table</summary><div class="scroll"><table id="tbHist"></table></div></details>
+      </div>
+      <div>
+        <h2>Verdicts</h2>
+        <p class="note">How each measured call was stamped.</p>
+        <div class="bars" id="chVerdicts"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="trace-head">
+        <h2>People</h2>
+        <label class="search"><span class="sr">Search by email</span><input type="search" id="userSearch" placeholder="Search by email" autocomplete="off"></label>
+      </div>
+      <div class="scroll"><table id="usersTable" class="list"><thead><tr><th>Email</th><th>Joined</th><th>Last seen</th><th class="n">Saved</th><th class="n">Measured</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
+      <div class="pager"><span id="usersCount"></span><div><button type="button" id="usersPrev">Previous</button><button type="button" id="usersNext">Next</button></div></div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="wrap">
+      <h2>Latest saved reports</h2>
+      <div class="scroll" style="margin-top:16px"><table id="recentTable" class="list"><thead><tr><th>Saved</th><th>Account</th><th>Recording</th><th class="n">Turns</th><th class="n">Median</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</div>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="mark" href="#top" aria-label="turngap home">
+          <svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true"><rect x="0" y="3" width="11" height="12" rx="2" fill="currentColor" opacity=".45"/><rect x="11" y="8" width="12" height="2" fill="var(--orange)"/><rect x="23" y="3" width="11" height="12" rx="2" fill="currentColor"/></svg>
+          turngap
+        </a>
+        <p>Measures the silence between a caller and a voice AI agent. Recordings are analysed on your device and never uploaded.</p>
+      </div>
+      <nav aria-label="Product">
+        <h2>Product</h2>
+        <a href="#top">Measure a call</a>
+        <a href="#how">How it works</a>
+        <a href="#accuracy">Accuracy</a>
+        <a href="#" id="repoLink" hidden>Source code and CLI</a>
+      </nav>
+      <nav aria-label="Account" class="acct-only">
+        <h2>Account</h2>
+        <a href="#" data-auth="signin">Sign in</a>
+        <a href="#" data-auth="signup">Create an account</a>
+        <a href="#saved">Your saved reports</a>
+      </nav>
+    </div>
+    <div class="foot-base">
+      <p>© <span id="year">2026</span> turngap. All rights reserved.</p>
+      <p>Built by <a href="https://www.linkedin.com/in/farooqshabbir">Farooq Shabbir</a>. <a href="https://farooqshabbir.online">Portfolio</a></p>
+    </div>
+  </div>
+</footer>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div><h3 id="modalTitle">Copy this text</h3><p class="note">Your browser blocked automatic copying. The text is selected; press Ctrl+C or Cmd+C.</p><textarea id="modalText" readonly></textarea><button type="button" id="modalClose">Close</button></div></div>
+
+<dialog class="panel" id="authDlg" aria-labelledby="authTitle">
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+  <div class="tabs" id="authTabs" role="tablist">
+    <button type="button" role="tab" data-tab="signin">Sign in</button>
+    <button type="button" role="tab" data-tab="signup">Create account</button>
+  </div>
+  <h2 id="authTitle">Sign in</h2>
+  <p class="note" id="authLead"></p>
+  <form id="authForm" novalidate>
+    <label class="in" id="emailRow">Email<input type="email" id="authEmail" autocomplete="email" required></label>
+    <label class="in" id="pwRow"><span id="pwLabel">Password</span><input type="password" id="authPw" autocomplete="current-password" minlength="8" required></label>
+    <label class="in" id="pw2Row" hidden>Type the new password again<input type="password" id="authPw2" autocomplete="new-password" minlength="8"></label>
+    <p class="status" id="authMsg" role="alert"></p>
+    <button type="submit" class="primary" id="authSubmit">Sign in</button>
+  </form>
+  <p class="alt-links" id="authLinks"><a href="#" data-panel="forgot">Forgot your password?</a></p>
+</dialog>
+
+<dialog class="panel" id="confirmDlg" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Are you sure?</h2>
+  <p class="note" id="confirmText"></p>
+  <p class="status" id="confirmMsg" role="alert"></p>
+  <div class="row"><button type="button" class="primary danger-fill" id="confirmOk">Delete</button><button type="button" data-close>Cancel</button></div>
+</dialog>
+
+<!--__CONFIG__-->
+<script>
+/*__CORE__*/
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const D = TG.DEFAULTS;
+  const SAMPLE_GAPS = [640, 1180, 890, 1520, 760, 1310, 980];
+  const fmt = v => v == null ? "–" : Math.round(v).toLocaleString("en-US");
+  const ms = v => v == null ? "–" : `${fmt(v)} ms`;
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  const sandboxed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+  let settings = Object.assign({ marginDb: D.marginDb, minSilenceS: D.minSilenceS, maxGapS: D.maxGapS, callerCh: 0 }, store.get("tg-settings") || {});
+  let src = null;      // { name, kind, chans:[Float32Array,...], sr, truth }
+  let result = null;
+  let reportNo = (store.get("tg-report") || 0);
+
+  function setStatus(text, err) { const s = $("status"); s.textContent = text || ""; s.className = "status" + (err ? " err" : ""); }
+
+  function syncControls() {
+    $("margin").value = settings.marginDb; $("marginOut").textContent = `${settings.marginDb} dB`;
+    $("merge").value = Math.round(settings.minSilenceS * 1000); $("mergeOut").textContent = `${Math.round(settings.minSilenceS * 1000)} ms`;
+    $("maxgap").value = settings.maxGapS; $("maxgapOut").textContent = `${settings.maxGapS} s`;
+    (settings.callerCh ? $("chR") : $("chL")).checked = true;
+  }
+
+  function sides() {
+    if (!src) return null;
+    if (src.kind === "pair") return [src.chans[0], src.chans[1]];
+    const c = settings.callerCh;
+    return [src.chans[c], src.chans[1 - c]];
+  }
+
+  function run(fresh) {
+    if (src && src.stored) { setStatus("This is a saved report, so it keeps the settings it was measured with. New settings apply to your next measurement."); return; }
+    const s = sides(); if (!s) return;
+    $("swap").hidden = src.kind !== "stereo";
+    result = TG.analyze(s[0], s[1], src.sr, { marginDb: settings.marginDb, minSilenceS: settings.minSilenceS, maxGapS: settings.maxGapS });
+    if (fresh) { reportNo += 1; store.set("tg-report", reportNo); }
+    if (fresh) { src.savedId = null; ACC.logMeasurement(); }
+    renderSlip(fresh); drawTrace(); renderTable();
+    if (!result.turns.length) setStatus("No caller-to-agent turns found. Check which channel the caller is on in Measurement settings, or lower the speech threshold for quiet recordings.", true);
+    else setStatus("");
+  }
+
+  function renderSlip(fresh) {
+    const st = result.stats, v = result.verdict;
+    $("repNo").textContent = src.stored ? "Saved report" : `Report no. ${String(reportNo).padStart(4, "0")}`;
+    $("repTime").textContent = new Date(src.savedAt || Date.now()).toLocaleString("en-GB", { day: "numeric", month: "short", ...(src.savedAt && new Date(src.savedAt).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
+    const mins = Math.floor(result.duration / 60), secs = Math.round(result.duration % 60);
+    $("repFile").textContent = `${src.name}, ${mins ? mins + " min " : ""}${secs} s`;
+    $("median").innerHTML = st.medianMs == null ? "–" : `${fmt(st.medianMs)}<i>ms</i>`;
+    $("stamp").textContent = v.label;
+    $("meaning").textContent = v.meaning;
+    const rows = [
+      ["Slowest 1 in 10 (p90)", ms(st.p90Ms)], ["p95", ms(st.p95Ms)],
+      ["Fastest turn", ms(st.minMs)], ["Slowest turn", ms(st.maxMs)],
+      ["Jitter (spread)", ms(st.jitterMs)], ["Turns measured", st.turns],
+    ];
+    if (st.overlaps) rows.push(["Agent talked over caller", st.overlaps]);
+    if (st.noReply) rows.push([`No reply within ${settings.maxGapS} s`, st.noReply]);
+    if (st.interruptions) rows.push([`Yields when interrupted (${st.interruptions}×)`, ms(st.interruptYieldMedianMs)]);
+    $("rows").innerHTML = rows.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join("");
+    const t = $("truth");
+    if (src.truth && result.turns.length === src.truth.length) {
+      const worst = Math.max(...result.turns.map((x, i) => Math.abs(x.gapMs - src.truth[i])));
+      t.hidden = false;
+      t.textContent = `This is a synthetic sample call. Its true gaps were ${src.truth.map(fmt).join(", ")} ms; the largest measurement error is ${Math.round(worst)} ms. Drop in your own recording to measure your agent.`;
+    } else if (src.truth) { t.hidden = false; t.textContent = "This is a synthetic sample call. Settings changed how its turns are split; reset to defaults to compare with the true gaps."; }
+    else t.hidden = true;
+    ACC.syncSave();
+    const slip = $("slip");
+    if (fresh) { slip.classList.remove("print"); void slip.offsetWidth; slip.classList.add("print"); }
+  }
+
+  const svg = $("svg");
+  function drawTrace() {
+    if (!result) return;
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const narrow = W < 520, L = narrow ? 54 : 70, R = 8, laneH = narrow ? 34 : 44;
+    const yC = 26, yA = H - 34 - laneH, gapY = yC + laneH, gapH = yA - gapY;
+    const x = t => L + (t / result.duration) * (W - L - R);
+    const css = getComputedStyle(document.documentElement);
+    let out = `<text x="0" y="${yC + laneH / 2 + 5}">Caller</text><text x="0" y="${yA + laneH / 2 + 5}">Agent</text>`;
+    out += `<line x1="${L}" x2="${W - R}" y1="${yC + laneH}" y2="${yC + laneH}" stroke="var(--rule)"/><line x1="${L}" x2="${W - R}" y1="${yA + laneH}" y2="${yA + laneH}" stroke="var(--rule)"/>`;
+    out += result.callerSegments.map(g => `<rect x="${x(g.start)}" y="${yC}" width="${Math.max(1, x(g.end) - x(g.start))}" height="${laneH}" rx="2" fill="var(--caller)"/>`).join("");
+    out += result.agentSegments.map(g => `<rect x="${x(g.start)}" y="${yA}" width="${Math.max(1, x(g.end) - x(g.start))}" height="${laneH}" rx="2" fill="var(--agent)"/>`).join("");
+    const slowest = result.turns.reduce((m, t) => (!m || t.gapMs > m.gapMs ? t : m), null);
+    let lastLabelEnd = -Infinity;
+    out += result.turns.map(t => {
+      const x0 = x(t.callerEnd), x1 = x(t.agentStart), w = Math.max(2, x1 - x0), mid = (x0 + x1) / 2;
+      let s = `<rect x="${x0}" y="${gapY + 4}" width="${w}" height="${gapH - 8}" fill="var(--orange)" opacity="${t === slowest ? 1 : .8}"><title>Turn ${t.index}: ${fmt(t.gapMs)} ms of silence</title></rect>`;
+      const label = `${fmt(t.gapMs)} ms`, lw = label.length * 7.6;
+      // Labels sit in the clear space just right of their bar (left of it near the end), never on it.
+      const right = x0 + w + 6 + lw <= W - R;
+      const lx0 = right ? x0 + w + 6 : x0 - 6 - lw;
+      if (!narrow && (lx0 > lastLabelEnd + 8 || t === slowest)) {
+        s += `<text class="gl" x="${right ? lx0 : x0 - 6}" y="${gapY + gapH / 2 + 5}" text-anchor="${right ? "start" : "end"}">${label}</text>`;
+        lastLabelEnd = lx0 + lw;
+      }
+      return s;
+    }).join("");
+    const span = result.duration, steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+    const step = steps.find(s => span / s <= (narrow ? 5 : 10)) || 900;
+    for (let t = 0; t <= span + 1e-9; t += step) out += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${t >= 60 ? `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}` : t + " s"}</text>`;
+    svg.innerHTML = out;
+    const st = result.stats;
+    $("traceTitle").textContent = st.turns ? `${st.turns} hand-overs, median ${fmt(st.medianMs)} ms of silence` : "No hand-overs found";
+    $("traceNote").textContent = slowest ? `The darkest orange bar is the slowest turn (${fmt(slowest.gapMs)} ms, turn ${slowest.index}).` : "";
+  }
+  const traceObserver = new ResizeObserver(drawTrace); traceObserver.observe(svg);
+
+  function renderTable() {
+    const slowest = Math.max(...result.turns.map(t => t.gapMs));
+    $("turns").querySelector("tbody").innerHTML = result.turns.length ? result.turns.map(t =>
+      `<tr><td data-l="Turn">${t.index}</td><td class="n" data-l="Caller stops">${t.callerEnd.toFixed(2)} s</td><td class="n" data-l="Agent starts">${t.agentStart.toFixed(2)} s</td><td class="n${t.gapMs === slowest ? " hot" : ""}" data-l="Silence">${fmt(t.gapMs)} ms</td></tr>`).join("")
+      : `<tr><td colspan="4">No turns yet. Drop in a recording above.</td></tr>`;
+  }
+
+  async function decode(file) {
+    if (file.size > 300 * 1024 * 1024) throw new Error(`${file.name} is over 300 MB. Trim it or convert it to a 16 kHz WAV first.`);
+    const ctx = new OfflineAudioContext(1, 1, 16000);
+    try { return await ctx.decodeAudioData(await file.arrayBuffer()); }
+    catch { throw new Error(`Your browser can't read ${file.name}. Convert it to WAV and try again.`); }
+  }
+  const mono = b => { const out = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) out[i] += d[i] / b.numberOfChannels; } return out; };
+
+  async function loadStereo(file) {
+    setStatus(`Measuring ${file.name}…`);
+    try {
+      const b = await decode(file);
+      if (b.numberOfChannels < 2) throw new Error(`${file.name} is mono, so the caller and agent can't be told apart. Use a two-channel recording, or tick "separate files" and add each side.`);
+      src = { name: file.name, kind: "stereo", chans: [b.getChannelData(0), b.getChannelData(1)], sr: b.sampleRate, truth: null };
+      run(true);
+    } catch (e) { setStatus(e.message, true); }
+  }
+
+  async function loadPair() {
+    const fc = $("fileCaller").files[0], fa = $("fileAgent").files[0];
+    if (!fc || !fa) { setStatus(fc || fa ? "Now add the other side's recording." : ""); return; }
+    setStatus(`Measuring ${fc.name} and ${fa.name}…`);
+    try {
+      const [bc, ba] = await Promise.all([decode(fc), decode(fa)]);
+      let c = mono(bc), a = mono(ba); const n = Math.max(c.length, a.length);
+      if (c.length < n) { const t = new Float32Array(n); t.set(c); c = t; }
+      if (a.length < n) { const t = new Float32Array(n); t.set(a); a = t; }
+      src = { name: `${fc.name} + ${fa.name}`, kind: "pair", chans: [c, a], sr: 16000, truth: null };
+      run(true);
+    } catch (e) { setStatus(e.message, true); }
+  }
+
+  function loadSample(fresh) {
+    const call = TG.makeCall(SAMPLE_GAPS, { seed: 11 });
+    src = { name: "sample-call.wav (synthetic)", kind: "pair", chans: [call.caller, call.agent], sr: call.sr, truth: SAMPLE_GAPS };
+    run(fresh);
+  }
+
+  function summary() {
+    const st = result.stats;
+    return `turngap report for ${src.name}: median turn gap ${ms(st.medianMs)} (p90 ${ms(st.p90Ms)}) across ${st.turns} turns. Fastest ${ms(st.minMs)}, slowest ${ms(st.maxMs)}, jitter ${ms(st.jitterMs)}. Verdict: ${result.verdict.label}.`;
+  }
+  function payload(kind) { return kind === "json" ? TG.toJson(result, src.name) : kind === "csv" ? TG.toCsv(result) : summary(); }
+
+  document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+    if (!result) return;
+    const text = payload(b.dataset.copy), label = b.textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; setTimeout(() => { b.textContent = label; }, 1400); }
+    catch { $("modalText").value = text; $("modal").classList.add("on"); $("modalText").select(); }
+  }));
+  if (!sandboxed) document.querySelectorAll("[data-dl]").forEach(b => {
+    b.hidden = false;
+    b.addEventListener("click", () => {
+      if (!result) return;
+      const kind = b.dataset.dl, blob = new Blob([payload(kind)], { type: kind === "json" ? "application/json" : "text/csv" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `turngap-report-${String(reportNo).padStart(4, "0")}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  });
+  $("modalClose").addEventListener("click", () => $("modal").classList.remove("on"));
+  $("modal").addEventListener("click", e => { if (e.target === $("modal")) $("modal").classList.remove("on"); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
+
+  $("file").addEventListener("change", e => { const f = e.target.files[0]; if (f) loadStereo(f); e.target.value = ""; });
+  $("fileCaller").addEventListener("change", loadPair);
+  $("fileAgent").addEventListener("change", loadPair);
+  $("sample").addEventListener("click", () => loadSample(true));
+  $("swap").addEventListener("click", () => { settings.callerCh = 1 - settings.callerCh; saveAndRun(); setStatus(`Caller is now the ${settings.callerCh ? "right" : "left"} channel.`); });
+  $("split").addEventListener("change", e => { $("pair").classList.toggle("on", e.target.checked); $("slot").style.display = e.target.checked ? "none" : ""; });
+
+  const slot = $("slot");
+  ["dragenter", "dragover"].forEach(ev => slot.addEventListener(ev, e => { e.preventDefault(); slot.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => slot.addEventListener(ev, e => { e.preventDefault(); slot.classList.remove("over"); }));
+  slot.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) loadStereo(f); });
+
+  const saveAndRun = () => { store.set("tg-settings", settings); syncControls(); run(false); };
+  $("margin").addEventListener("input", e => { settings.marginDb = +e.target.value; saveAndRun(); });
+  $("merge").addEventListener("input", e => { settings.minSilenceS = +e.target.value / 1000; saveAndRun(); });
+  $("maxgap").addEventListener("input", e => { settings.maxGapS = +e.target.value; saveAndRun(); });
+  document.querySelectorAll("input[name=ch]").forEach(r => r.addEventListener("change", e => { settings.callerCh = +e.target.value; saveAndRun(); }));
+  $("reset").addEventListener("click", () => { settings = { marginDb: D.marginDb, minSilenceS: D.minSilenceS, maxGapS: D.maxGapS, callerCh: 0 }; saveAndRun(); });
+
+/*__ACCOUNT__*/
+
+  syncControls();
+  if (reportNo === 0) { reportNo = 1; store.set("tg-report", 1); }
+  loadSample(false);
+  ACC.start();
+}
+</script>
+</body>
+</html>

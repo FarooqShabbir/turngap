@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+*.wav
+*.mp3
+*.png
+!docs/*.png
+dist-dev/
+
+# Internal planning notes
+.10x/

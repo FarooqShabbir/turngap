@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "turngap"
+version = "0.3.0"
+description = "Measure how long a voice AI agent leaves callers in silence, from a call recording."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Farooq Shabbir" }]
+keywords = ["voice-ai", "latency", "voice-agent", "benchmark", "vad", "turn-taking"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = ["numpy>=1.23"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.6"]
+webrtc = ["webrtcvad>=2.0.10"]
+audio = ["soundfile>=0.12"]
+dev = ["pytest>=7", "matplotlib>=3.6"]
+
+[project.scripts]
+turngap = "turngap.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/turngap"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
