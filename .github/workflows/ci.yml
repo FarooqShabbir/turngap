@@ -96,19 +96,16 @@ jobs:
           sleep 2
           python web/test/accounts_e2e.py
 
-  deploy:
-    # Publishes web/dist to GitHub Pages on every push to main, after both test jobs pass.
+  pages-build:
+    # Builds the production site on every push to main, after all test jobs pass.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, web, accounts]
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build with the production Supabase project
         # Repository variables (Settings > Secrets and variables > Actions > Variables).
         # Leave them unset to deploy the tool without accounts.
@@ -117,8 +114,25 @@ jobs:
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
           TURNGAP_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: python web/build.py
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload the site for GitHub Pages
+        uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
+
+  deploy:
+    # Publishes the artifact from pages-build to GitHub Pages.
+    needs: pages-build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
