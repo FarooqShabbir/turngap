@@ -13,3 +13,8 @@ dist-dev/
 
 # Internal planning notes
 .10x/
+
+# Local secrets (never commit)
+.env
+.env.*
+!.env.example
